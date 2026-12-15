@@ -1,0 +1,717 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-15T15:21:26.644Z",
+  "source": "live",
+  "windowDays": 90,
+  "fromBlock": 25988553,
+  "toBlock": 26636553,
+  "portals": [
+    {
+      "portalId": "shield-usdc",
+      "deposits": 63,
+      "withdrawals": 7,
+      "pctEas1": 0.14285714285714285,
+      "pctEasSingle1": 0.14285714285714285,
+      "pctNoCandidate": 0.8571428571428571,
+      "medianEas": 0,
+      "medianEasSingle": 2,
+      "medianEasActive": 14,
+      "meanEas": 0.14285714285714285,
+      "histogram": {
+        "0": 6,
+        "1": 1,
+        "2": 0,
+        "3-5": 0,
+        "6-10": 0,
+        "11-50": 0,
+        ">50": 0
+      },
+      "uniqueCreditShare": 0.9473684210526315,
+      "product": "Shield",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "portal": "0x6c34d66633ffc36be2dfddc7b0c652fbb305e74c",
+      "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "feeBps": 50,
+      "status": "live",
+      "deployment": "Shield v6 6.0.0_2026-11-02",
+      "notes": "Deposits may arrive via SwapBridgeRouter (0x6c722f03ada9a1cdb12ea4c0b265f85b82d50288), optionally with a fuel swap leg in the same tx. Deposit events carry net amount+fee; withdrawals have no event, gross is read from calldata.",
+      "daily": [
+        {
+          "date": "2026-11-03",
+          "deposits": 6,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-11-04",
+          "deposits": 3,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-05",
+          "deposits": 3,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-06",
+          "deposits": 2,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-07",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-08",
+          "deposits": 2,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-09",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-10",
+          "deposits": 9,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-11",
+          "deposits": 3,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-12",
+          "deposits": 3,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-13",
+          "deposits": 4,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-14",
+          "deposits": 3,
+          "withdrawals": 2
+        },
+        {
+          "date": "2026-11-15",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-16",
+          "deposits": 2,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-17",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-18",
+          "deposits": 2,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-19",
+          "deposits": 0,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-11-20",
+          "deposits": 3,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-21",
+          "deposits": 2,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-22",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-23",
+          "deposits": 3,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-24",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-25",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-26",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-27",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-28",
+          "deposits": 1,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-11-29",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-30",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-01",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-02",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-03",
+          "deposits": 3,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-04",
+          "deposits": 2,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-05",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-06",
+          "deposits": 0,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-12-07",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-08",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-09",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-10",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-11",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-12",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-13",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-14",
+          "deposits": 1,
+          "withdrawals": 1
+        }
+      ]
+    },
+    {
+      "portalId": "shield-weth",
+      "deposits": 8,
+      "withdrawals": 6,
+      "pctEas1": 0,
+      "pctEasSingle1": 0.5,
+      "pctNoCandidate": 1,
+      "medianEas": 0,
+      "medianEasSingle": 2,
+      "medianEasActive": 4,
+      "meanEas": 0,
+      "histogram": {
+        "0": 6,
+        "1": 0,
+        "2": 0,
+        "3-5": 0,
+        "6-10": 0,
+        "11-50": 0,
+        ">50": 0
+      },
+      "uniqueCreditShare": 1,
+      "product": "Shield",
+      "asset": "ETH/WETH",
+      "symbol": "WETH",
+      "decimals": 18,
+      "portal": "0x477a911f76c44a5d3e5e692c59945263f61426c4",
+      "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "feeBps": 50,
+      "status": "live",
+      "deployment": "Shield v6 6.0.0_2026-11-02",
+      "notes": "Native ETH deposits are wrapped to WETH by the router in the same tx; the portal sees WETH transfers.",
+      "daily": [
+        {
+          "date": "2026-11-03",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-04",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-05",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-06",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-07",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-08",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-09",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-10",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-11",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-12",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-13",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-14",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-15",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-16",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-17",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-18",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-19",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-20",
+          "deposits": 0,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-11-21",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-22",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-23",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-24",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-25",
+          "deposits": 1,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-11-26",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-27",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-28",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-29",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-11-30",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-01",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-02",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-03",
+          "deposits": 1,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-04",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-05",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-06",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-07",
+          "deposits": 0,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-12-08",
+          "deposits": 0,
+          "withdrawals": 0
+        },
+        {
+          "date": "2026-12-09",
+          "deposits": 0,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-12-10",
+          "deposits": 1,
+          "withdrawals": 1
+        },
+        {
+          "date": "2026-12-11",
+          "deposits": 0,
+          "withdrawals": 1
+        }
+      ]
+    }
+  ],
+  "planned": [
+    {
+      "id": "nyx",
+      "product": "Nyx",
+      "assets": "USDC / USDT / WETH + waEth* Aave vault shares",
+      "notes": "Own USDC/USDT/WETH portals plus Token Vault portals for Aave Earn. Users fund per-user receiver addresses; a relayer sweeps receiver -> portal. Addresses are listed on the Nyx contracts page; pinning them (plus the receiver funding leg and Earn share-price tolerance) is the next adapter."
+    },
+    {
+      "id": "train",
+      "product": "TRAIN",
+      "assets": "cross-chain HTLC swaps",
+      "notes": "Aztec leg is testnet-only at the time of writing and links by hashlock rather than by pool size; needs a hashlock-equality detector, not the portal matcher."
+    }
+  ],
+  "withdrawals": [
+    {
+      "id": "shield-usdc-w7-367be048",
+      "portalId": "shield-usdc",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "timestamp": "2026-12-14T21:27:59.000Z",
+      "amountNet": "9959652",
+      "amountBurn": "10009700",
+      "amountBurnEstimated": false,
+      "eas": 1,
+      "easSingle": 2,
+      "easActive": 15,
+      "kind": "exact-credit",
+      "nearestDeltaHours": 1.68
+    },
+    {
+      "id": "shield-weth-w6-9a1dcaea",
+      "portalId": "shield-weth",
+      "asset": "ETH/WETH",
+      "symbol": "WETH",
+      "decimals": 18,
+      "timestamp": "2026-12-11T01:41:47.000Z",
+      "amountNet": "67660000000000000",
+      "amountBurn": "68000000000000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 1,
+      "easActive": 2,
+      "kind": "none",
+      "nearestDeltaHours": 177.64333333333335
+    },
+    {
+      "id": "shield-weth-w5-b3d22352",
+      "portalId": "shield-weth",
+      "asset": "ETH/WETH",
+      "symbol": "WETH",
+      "decimals": 18,
+      "timestamp": "2026-12-10T08:22:35.000Z",
+      "amountNet": "24875000000000000",
+      "amountBurn": "25000000000000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 2,
+      "easActive": 2,
+      "kind": "none",
+      "nearestDeltaHours": 0.58
+    },
+    {
+      "id": "shield-weth-w4-141622c9",
+      "portalId": "shield-weth",
+      "asset": "ETH/WETH",
+      "symbol": "WETH",
+      "decimals": 18,
+      "timestamp": "2026-12-09T12:42:23.000Z",
+      "amountNet": "68655000000000000",
+      "amountBurn": "69000000000000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 1,
+      "easActive": 1,
+      "kind": "none",
+      "nearestDeltaHours": 140.65333333333334
+    },
+    {
+      "id": "shield-weth-w3-9d3e2eee",
+      "portalId": "shield-weth",
+      "asset": "ETH/WETH",
+      "symbol": "WETH",
+      "decimals": 18,
+      "timestamp": "2026-12-07T18:47:23.000Z",
+      "amountNet": "67660000000000000",
+      "amountBurn": "68000000000000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 1,
+      "easActive": 7,
+      "kind": "none",
+      "nearestDeltaHours": 98.73666666666666
+    },
+    {
+      "id": "shield-usdc-w6-954edd5c",
+      "portalId": "shield-usdc",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "timestamp": "2026-12-06T04:51:23.000Z",
+      "amountNet": "17752247",
+      "amountBurn": "17841454",
+      "amountBurnEstimated": true,
+      "eas": 0,
+      "easSingle": 1,
+      "easActive": 14,
+      "kind": "none",
+      "nearestDeltaHours": 524.3866666666667
+    },
+    {
+      "id": "shield-usdc-w5-2ff15fec",
+      "portalId": "shield-usdc",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "timestamp": "2026-11-28T06:19:59.000Z",
+      "amountNet": "1990000",
+      "amountBurn": "1999999",
+      "amountBurnEstimated": true,
+      "eas": 0,
+      "easSingle": 6,
+      "easActive": 9,
+      "kind": "none",
+      "nearestDeltaHours": 5.9
+    },
+    {
+      "id": "shield-weth-w2-568bbe96",
+      "portalId": "shield-weth",
+      "asset": "ETH/WETH",
+      "symbol": "WETH",
+      "decimals": 18,
+      "timestamp": "2026-11-25T14:25:59.000Z",
+      "amountNet": "796000000000000",
+      "amountBurn": "800000000000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 5,
+      "easActive": 6,
+      "kind": "none",
+      "nearestDeltaHours": 0.52
+    },
+    {
+      "id": "shield-weth-w1-487b241d",
+      "portalId": "shield-weth",
+      "asset": "ETH/WETH",
+      "symbol": "WETH",
+      "decimals": 18,
+      "timestamp": "2026-11-20T10:15:23.000Z",
+      "amountNet": "895500000000000",
+      "amountBurn": "900000000000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 4,
+      "easActive": 4,
+      "kind": "none",
+      "nearestDeltaHours": 85.8
+    },
+    {
+      "id": "shield-usdc-w4-28123800",
+      "portalId": "shield-usdc",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "timestamp": "2026-11-19T06:07:47.000Z",
+      "amountNet": "2385603",
+      "amountBurn": "2397590",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 2,
+      "easActive": 2,
+      "kind": "none",
+      "nearestDeltaHours": 11.096666666666666
+    },
+    {
+      "id": "shield-usdc-w3-7b01b289",
+      "portalId": "shield-usdc",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "timestamp": "2026-11-14T08:59:23.000Z",
+      "amountNet": "1015129694",
+      "amountBurn": "1020230848",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 0,
+      "easActive": 23,
+      "kind": "none",
+      "nearestDeltaHours": 0.52
+    },
+    {
+      "id": "shield-usdc-w2-0ffd6b72",
+      "portalId": "shield-usdc",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "timestamp": "2026-11-14T08:25:47.000Z",
+      "amountNet": "995000",
+      "amountBurn": "1000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 14,
+      "easActive": 22,
+      "kind": "none",
+      "nearestDeltaHours": 11.656666666666666
+    },
+    {
+      "id": "shield-usdc-w1-7ae77530",
+      "portalId": "shield-usdc",
+      "asset": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "timestamp": "2026-11-03T20:50:59.000Z",
+      "amountNet": "19900000",
+      "amountBurn": "20000000",
+      "amountBurnEstimated": false,
+      "eas": 0,
+      "easSingle": 0,
+      "easActive": 4,
+      "kind": "none",
+      "nearestDeltaHours": 0.6133333333333333
+    }
+  ],
+  "totals": {
+    "deposits": 71,
+    "withdrawals": 13,
+    "pctEas1OfMatched": 1,
+    "pctExact1OfAll": 0.07692307692307693,
+    "pctSingle1OfAll": 0.3076923076923077,
+    "pctNoCandidate": 0.9230769230769231,
+    "medianEas": 1,
+    "medianEasSingle": 2
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "aztec-boundary-leak",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source measurement of boundary leakage in Aztec portal products (Shield, Oxide/zk.money, Nyx): how small the effective anonymity set is at each L1<->L2 crossing.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "index": "tsx scripts/index.ts",
+    "index:fixture": "tsx scripts/index.ts --fixture"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.16.0",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.0",
+    "vitest": "^2.0.5"
+  }
+}
