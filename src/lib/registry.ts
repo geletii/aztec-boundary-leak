@@ -10,11 +10,11 @@
  * new portals, so pools reset per deployment; a shard never mixes deployments.
  */
 
-export type AdapterKind = 'shield' | 'oxide' | 'nyx';
+export type AdapterKind = 'shield' | 'oxide' | 'nyx' | 'privacycash';
 
 export interface PortalConfig {
   id: string;
-  product: 'Shield' | 'Oxide' | 'Nyx';
+  product: 'Shield' | 'Oxide' | 'Nyx' | 'PrivacyCash';
   asset: string;
   symbol: string;
   decimals: number;
@@ -23,6 +23,11 @@ export interface PortalConfig {
   l2Token?: string;
   /** Portal fee in basis points applied on deposit and on withdrawal (Shield: 50 = 0.5% each way). */
   feeBps: number;
+  /** Per-leg overrides (e.g. PrivacyCash: deposits free, withdrawals 35 bps). */
+  depositFeeBps?: number;
+  withdrawFeeBps?: number;
+  /** Absolute tolerance in base units for matching (e.g. dynamic fee components). */
+  toleranceUnits?: string;
   adapter: AdapterKind;
   status: 'live' | 'planned';
   /** First block to scan (deployment block), if known. */
@@ -46,6 +51,7 @@ export const SHIELD_PORTALS: PortalConfig[] = [
     feeBps: 50,
     adapter: 'shield',
     status: 'live',
+    deployedAtBlock: 26323736,
     dustThresholdUnits: '10000', // $0.01 in USDC base units; Shield emits many 0.000001 deposits
     deployment: 'Shield v6 6.0.0_2026-11-02',
     notes:
@@ -63,6 +69,7 @@ export const SHIELD_PORTALS: PortalConfig[] = [
     feeBps: 50,
     adapter: 'shield',
     status: 'live',
+    deployedAtBlock: 26331914,
     dustThresholdUnits: '10000000000000', // 1e13 wei ~ $0.03 at $3000/ETH
     deployment: 'Shield v6 6.0.0_2026-11-02',
     notes: 'Native ETH deposits are wrapped to WETH by the router in the same tx; the portal sees WETH transfers.',
@@ -186,6 +193,7 @@ export const NYX_PORTALS: PortalConfig[] = [
     feeBps: 0,
     adapter: 'nyx',
     status: 'live',
+    deployedAtBlock: 26330499,
     dustThresholdUnits: '10000',
     deployment: 'Nyx Alpha v6',
     notes: 'Funding: user -> per-user receiver address -> relayer sweeps receiver into this portal. Withdrawals are relayer-submitted to the recipient.',
@@ -201,6 +209,7 @@ export const NYX_PORTALS: PortalConfig[] = [
     feeBps: 0,
     adapter: 'nyx',
     status: 'live',
+    deployedAtBlock: 26330503,
     dustThresholdUnits: '10000',
     deployment: 'Nyx Alpha v6',
   },
@@ -215,8 +224,55 @@ export const NYX_PORTALS: PortalConfig[] = [
     feeBps: 0,
     adapter: 'nyx',
     status: 'live',
+    deployedAtBlock: 26330507,
     dustThresholdUnits: '10000000000000',
     deployment: 'Nyx Alpha v6',
+  },
+];
+
+/**
+ * Privacy Cash pools on Ethereum mainnet (for comparison with Aztec portals).
+ * Pinned from the official deployment table in Privacy-Cash/privacy-cash-core-evm.
+ * Both pools share the Nova-style `transact(Proof, ExtData)` entrypoint:
+ * extData carries recipient/extAmount/fee in calldata, so amounts are read
+ * exactly; no amount events exist (only NewCommitment/NewNullifier).
+ */
+export const PRIVACYCASH_PORTALS: PortalConfig[] = [
+  {
+    id: 'privacycash-eth',
+    product: 'PrivacyCash',
+    asset: 'ETH',
+    symbol: 'ETH',
+    decimals: 18,
+    portal: '0x77A10AE3E513c2D73D73eb52212c6918C8830dd0',
+    token: '0x0000000000000000000000000000000000000000',
+    feeBps: 35,
+    depositFeeBps: 0,
+    withdrawFeeBps: 35,
+    adapter: 'privacycash',
+    status: 'live',
+    deployedAtBlock: 25074681,
+    dustThresholdUnits: '10000000000000',
+    deployment: 'PrivacyCash EVM mainnet (EtherPool)',
+    notes: 'Deposits free; withdrawals 0.35% + dynamic network fee taken by the relayer. Circuit spends at most 2 notes per withdrawal.',
+  },
+  {
+    id: 'privacycash-usdt',
+    product: 'PrivacyCash',
+    asset: 'USDT',
+    symbol: 'USDT',
+    decimals: 6,
+    portal: '0xC88F4dF2B6EdDd6B6Bdf95A0177f50C90Fa7527f',
+    token: '0xdAC17F9180829353035a14948b045e7D620f779D',
+    feeBps: 35,
+    depositFeeBps: 0,
+    withdrawFeeBps: 35,
+    adapter: 'privacycash',
+    status: 'live',
+    deployedAtBlock: 25126917,
+    dustThresholdUnits: '10000',
+    deployment: 'PrivacyCash EVM mainnet (ERCPool USDT)',
+    notes: 'Deposits free; withdrawals 0.35% + dynamic network fee. Amounts taken from transact() extData, cross-checked against ERC20 transfers.',
   },
 ];
 
@@ -263,7 +319,12 @@ export const PLANNED_PRODUCTS: PlannedProduct[] = [
   },
 ];
 
-export const ALL_PORTALS: PortalConfig[] = [...SHIELD_PORTALS, ...OXIDE_PORTALS, ...NYX_PORTALS];
+export const ALL_PORTALS: PortalConfig[] = [
+  ...SHIELD_PORTALS,
+  ...OXIDE_PORTALS,
+  ...NYX_PORTALS,
+  ...PRIVACYCASH_PORTALS,
+];
 
 export function portalsForProduct(product: string): PortalConfig[] {
   if (product === 'all') return ALL_PORTALS.filter((p) => p.status === 'live');

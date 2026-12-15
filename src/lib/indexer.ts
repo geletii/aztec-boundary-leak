@@ -93,6 +93,46 @@ const withdrawAbi = [
   },
 ] as const;
 
+const NEW_COMMITMENT_TOPIC = keccak256(toHex('NewCommitment(bytes32,uint256,bytes)'));
+
+/** PrivacyCash EVM `transact` (EtherPool/ERCPool share the shape; ABI pinned from Sourcify-verified impls). */
+const pcTransactAbi = [
+  {
+    type: 'function',
+    name: 'transact',
+    inputs: [
+      {
+        name: '_args',
+        type: 'tuple',
+        components: [
+          { name: 'pA', type: 'uint256[2]' },
+          { name: 'pB', type: 'uint256[2][2]' },
+          { name: 'pC', type: 'uint256[2]' },
+          { name: 'root', type: 'bytes32' },
+          { name: 'inputNullifiers', type: 'bytes32[2]' },
+          { name: 'outputCommitments', type: 'bytes32[2]' },
+          { name: 'publicAmount', type: 'uint256' },
+          { name: 'extDataHash', type: 'bytes32' },
+        ],
+      },
+      {
+        name: '_extData',
+        type: 'tuple',
+        components: [
+          { name: 'recipient', type: 'address' },
+          { name: 'extAmount', type: 'int256' },
+          { name: 'feeRecipient', type: 'address' },
+          { name: 'fee', type: 'uint256' },
+          { name: 'encryptedOutput1', type: 'bytes' },
+          { name: 'encryptedOutput2', type: 'bytes' },
+        ],
+      },
+    ],
+    outputs: [],
+    stateMutability: 'payable',
+  },
+] as const;
+
 const feeBpsAbi = [
   {
     type: 'function',
@@ -251,6 +291,143 @@ async function currentFeeBps(chain: Chain, client: PublicClient, cfg: PortalConf
   }
 }
 
+/**
+ * PrivacyCash EVM pools emit no amount events (only NewCommitment/NewNullifier),
+ * so boundary crossings are read from `transact()` calldata: extData carries
+ * recipient, signed extAmount (+ deposit / − withdrawal / 0 internal) and fee.
+ * Tx set is discovered via NewCommitment logs (2 per transact).
+ */
+async function indexPrivacycashPortal(
+  client: PublicClient,
+  chain: Chain,
+  cfg: PortalConfig,
+  fromBlock: number,
+  toBlock: number,
+): Promise<{ deposits: DepositEvent[]; withdrawals: WithdrawalEvent[] }> {
+  const logs = await getLogsChunked(
+    client,
+    { address: cfg.portal as Address, topics: [NEW_COMMITMENT_TOPIC] },
+    fromBlock,
+    toBlock,
+  );
+  const byTx = new Map<string, number>();
+  for (const l of logs) {
+    if (!byTx.has(l.transactionHash)) byTx.set(l.transactionHash, Number(l.blockNumber));
+  }
+  const entries = [...byTx.entries()].sort((a, b) => a[1] - b[1]);
+  const deposits: DepositEvent[] = [];
+  const withdrawals: WithdrawalEvent[] = [];
+  let idx = 0;
+  let seq = 0;
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (idx < entries.length) {
+        const [hash, blockNumber] = entries[idx++];
+        const tx = await chain.tx(hash);
+        if (!tx?.input) continue;
+        let ext: any;
+        try {
+          const decoded: any = decodeFunctionData({ abi: pcTransactAbi, data: tx.input });
+          if (decoded.functionName !== 'transact') continue;
+          ext = decoded.args[1];
+        } catch {
+          continue;
+        }
+        const ts = await chain.timestamp(blockNumber);
+        const extAmount: bigint = ext.extAmount;
+        const fee: bigint = ext.fee;
+        seq++;
+        if (extAmount > 0n) {
+          deposits.push({
+            id: `${cfg.id}-d${seq}`,
+            portalId: cfg.id,
+            txHash: hash,
+            blockNumber,
+            timestamp: ts,
+            sender: tx.from,
+            txFrom: tx.from,
+            amountGross: extAmount + fee,
+            amountCredit: extAmount,
+            meta: { fee: fee.toString(), feeRecipient: ext.feeRecipient },
+          });
+        } else if (extAmount < 0n) {
+          const burn = -extAmount;
+          withdrawals.push({
+            id: `${cfg.id}-w${seq}`,
+            portalId: cfg.id,
+            txHash: hash,
+            blockNumber,
+            timestamp: ts,
+            recipient: ext.recipient,
+            submitter: tx.from,
+            amountNet: burn - fee,
+            amountBurn: burn,
+            amountBurnEstimated: false,
+            meta: { fee: fee.toString(), feeRecipient: ext.feeRecipient },
+          });
+        }
+        // extAmount === 0: internal transfer inside the pool, not a boundary crossing.
+      }
+    }),
+  );
+  return { deposits, withdrawals };
+}
+
+/**
+ * Funding-leg enrichment (Oxide stealth addresses, Nyx receivers): for each
+ * deposit, find the latest token transfer INTO the deposit's sender within
+ * the prior day, preferring an exact-amount match. Best-effort metadata for
+ * later scoring/entity features; absence is not an error.
+ */
+async function enrichFundingLegs(
+  client: PublicClient,
+  chain: Chain,
+  cfg: PortalConfig,
+  deposits: DepositEvent[],
+): Promise<void> {
+  if (cfg.adapter !== 'oxide' && cfg.adapter !== 'nyx') return;
+  const token = cfg.token as Address;
+  const LOOKBACK = 7200;
+  let idx = 0;
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (idx < deposits.length) {
+        const dep = deposits[idx++];
+        try {
+          const fromB = Math.max(0, dep.blockNumber - LOOKBACK);
+          const logs = await getLogsChunked(
+            client,
+            { address: token, topics: [TRANSFER_TOPIC, null, addrTopic(dep.sender)] },
+            fromB,
+            dep.blockNumber,
+          );
+          const cands = logs
+            .map((l: any) => ({
+              from: topicToAddr(l.topics[1]),
+              value: BigInt(l.data),
+              block: Number(l.blockNumber),
+              hash: l.transactionHash as string,
+            }))
+            .filter((c: any) => c.hash !== dep.txHash && c.block <= dep.blockNumber);
+          const pick = [...cands].reverse().find((c: any) => c.value === dep.amountGross) ?? [...cands].reverse()[0];
+          if (pick) {
+            const ts = await chain.timestamp(pick.block);
+            dep.meta = {
+              ...dep.meta,
+              fundingFrom: pick.from,
+              fundingAmount: pick.value.toString(),
+              fundingTxHash: pick.hash,
+              fundingDeltaSec: String(dep.timestamp - ts),
+            };
+          }
+        } catch {
+          /* best-effort */
+        }
+      }
+    }),
+  );
+}
+
 export async function indexPortal(
   client: PublicClient,
   chain: Chain,
@@ -258,6 +435,9 @@ export async function indexPortal(
   fromBlock: number,
   toBlock: number,
 ): Promise<{ deposits: DepositEvent[]; withdrawals: WithdrawalEvent[] }> {
+  if (cfg.adapter === 'privacycash') {
+    return indexPrivacycashPortal(client, chain, cfg, fromBlock, toBlock);
+  }
   const portal = cfg.portal as Address;
   const token = cfg.token as Address;
   const portalTopic = addrTopic(cfg.portal);
@@ -329,7 +509,8 @@ export async function indexPortal(
       const events = shieldEvents.get(g.hash) ?? [];
       for (const tr of g.ins) {
         const ev = events.find((e) => e.amount === tr.value) ?? events[0];
-        const fee = ev ? ev.fee : (tr.value * BigInt(statsfeeBps)) / 10_000n;
+        const depFeeBps = cfg.depositFeeBps ?? statsfeeBps;
+        const fee = ev ? ev.fee : (tr.value * BigInt(depFeeBps)) / 10_000n;
         depSeq++;
         deposits.push({
           id: `${cfg.id}-d${depSeq}-${g.hash.slice(2, 10)}`,
@@ -379,7 +560,7 @@ export async function indexPortal(
         }
       }
       if (burn === null) {
-        burn = invertNet(direct.value, statsfeeBps);
+        burn = invertNet(direct.value, cfg.withdrawFeeBps ?? statsfeeBps);
       }
 
       wdSeq++;
@@ -405,6 +586,8 @@ export async function indexPortal(
       }
     }),
   );
+
+  await enrichFundingLegs(client, chain, cfg, deposits);
 
   return { deposits, withdrawals };
 }
@@ -515,10 +698,12 @@ export function buildSnapshot(
   meta: { source: 'live' | 'fixture'; windowDays: number; fromBlock: number; toBlock: number },
 ): Snapshot {
   const dustThresholdByPortal: Record<string, bigint> = {};
+  const toleranceByPortal: Record<string, bigint> = {};
   for (const c of cfgs) {
     if (c.dustThresholdUnits) dustThresholdByPortal[c.id] = BigInt(c.dustThresholdUnits);
+    if (c.toleranceUnits) toleranceByPortal[c.id] = BigInt(c.toleranceUnits);
   }
-  const matches = matchWithdrawals(deposits, withdrawals, { dustThresholdByPortal });
+  const matches = matchWithdrawals(deposits, withdrawals, { dustThresholdByPortal, toleranceByPortal });
   const statsByPortal = new Map(computeStats(deposits, matches).map((s) => [s.portalId, s]));
   const cfgById = new Map(cfgs.map((c) => [c.id, c]));
 
@@ -557,6 +742,7 @@ export function buildSnapshot(
       medianEas: null,
       medianEasSingle: null,
       medianEasActive: null,
+      medianEasPair: null,
       meanEas: null,
       histogram: {},
       uniqueCreditShare: null,
@@ -570,12 +756,52 @@ export function buildSnapshot(
       portal: cfg.portal,
       token: cfg.token,
       feeBps: cfg.feeBps,
+      depositFeeBps: cfg.depositFeeBps,
+      withdrawFeeBps: cfg.withdrawFeeBps,
       status: cfg.status,
       deployment: cfg.deployment,
       notes: cfg.notes,
       daily: dailyFor(cfg.id),
     };
   });
+
+  // Masked per-transaction check dataset: candidate deposits are exposed only
+  // as amount+time options (no addresses, no deposit tx hashes), shuffled by a
+  // deterministic hash so display order carries no ranking information.
+  const depById = new Map(deposits.map((d) => [d.id, d]));
+  const hashStr = (s: string) => {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return h;
+  };
+  const checks: Snapshot['checks'] = matches
+    .map((m) => {
+      const candIds = [...new Set([...m.singleCandidateIds, ...m.pairCandidateIds])];
+      const entries = candIds
+        .map((id) => depById.get(id))
+        .filter((d): d is DepositEvent => !!d)
+        .map((d) => ({
+          amountCredit: d.amountCredit.toString(),
+          timestamp: new Date(d.timestamp * 1000).toISOString(),
+          deltaHours: Math.round(((m.withdrawal.timestamp - d.timestamp) / 3600) * 10) / 10,
+          _k: hashStr(m.withdrawal.id + d.id),
+        }))
+        .sort((a, b) => a._k - b._k);
+      return {
+        txHash: m.withdrawal.txHash,
+        portalId: m.withdrawal.portalId,
+        timestamp: new Date(m.withdrawal.timestamp * 1000).toISOString(),
+        amountNet: m.withdrawal.amountNet.toString(),
+        amountBurn: m.withdrawal.amountBurn.toString(),
+        eas: m.eas,
+        easSingle: m.easSingle,
+        easPair: m.easPair,
+        easActive: m.easActive,
+        candidateCount: entries.length,
+        candidates: entries.slice(0, 25).map(({ _k, ...e }) => e),
+      };
+    })
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 
   const matchedEas = matches.filter((m) => m.eas > 0).map((m) => m.eas);
   return {
@@ -592,6 +818,7 @@ export function buildSnapshot(
         const cfg = cfgById.get(m.withdrawal.portalId)!;
         return {
           id: m.withdrawal.id,
+          txHash: m.withdrawal.txHash,
           portalId: m.withdrawal.portalId,
           asset: cfg.asset,
           symbol: cfg.symbol,
@@ -603,12 +830,14 @@ export function buildSnapshot(
           eas: m.eas,
           easSingle: m.easSingle,
           easActive: m.easActive,
+          easPair: m.easPair,
           kind: m.kind,
           nearestDeltaHours: m.nearestDeltaHours,
         };
       })
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
       .slice(0, 300),
+    checks,
     totals: {
       deposits: deposits.length,
       withdrawals: withdrawals.length,

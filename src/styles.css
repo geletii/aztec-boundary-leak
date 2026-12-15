@@ -137,3 +137,28 @@ tbody tr:hover { background: var(--panel-2); }
 .method code { background: var(--panel-2); padding: 1px 6px; border-radius: 6px; font-size: 0.9em; }
 
 .foot { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; }
+
+.check-panel { margin-top: 36px; }
+.check-panel h2 { margin-bottom: 8px; }
+.check-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 8px; }
+.check-input {
+  flex: 1 1 340px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--text); padding: 11px 14px; font: inherit; font-size: 14px;
+}
+.check-input:focus { outline: none; border-color: var(--accent); }
+.btn {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 10px; padding: 11px 18px; font: inherit; font-size: 14px; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: #0b0e14; border-color: var(--accent); font-weight: 700; }
+.check-error { color: var(--danger); font-size: 14px; }
+.check-result { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 18px; }
+.check-verdict { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.verdict-big { font-size: 52px; font-weight: 800; line-height: 1; color: var(--warn); }
+.candidate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 16px 0 8px; }
+.candidate {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; font-size: 14px;
+}
+.candidate-title { font-weight: 700; color: var(--accent); font-size: 13px; }

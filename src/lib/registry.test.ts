@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ALL_PORTALS, PLANNED_PRODUCTS, portalsForProduct } from './registry';
 
 describe('registry', () => {
-  it('indexes Shield, Oxide and Nyx fund portals', () => {
+  it('indexes Shield, Oxide, Nyx and PrivacyCash (Ethereum) portals', () => {
     expect(portalsForProduct('shield')).toHaveLength(2);
     expect(portalsForProduct('oxide')).toHaveLength(6);
     expect(portalsForProduct('nyx')).toHaveLength(3);
-    expect(portalsForProduct('all')).toHaveLength(11);
+    expect(portalsForProduct('privacycash')).toHaveLength(2);
+    expect(portalsForProduct('all')).toHaveLength(13);
   });
 
   it('keeps portal ids unique', () => {

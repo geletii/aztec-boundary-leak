@@ -14,6 +14,8 @@ export interface PortalSnapshot extends PortalStats {
   portal: string;
   token: string;
   feeBps: number;
+  depositFeeBps?: number;
+  withdrawFeeBps?: number;
   status: 'live' | 'planned';
   deployment: string;
   notes?: string;
@@ -22,6 +24,7 @@ export interface PortalSnapshot extends PortalStats {
 
 export interface WithdrawalView {
   id: string;
+  txHash: string;
   portalId: string;
   asset: string;
   symbol: string;
@@ -34,8 +37,36 @@ export interface WithdrawalView {
   eas: number;
   easSingle: number;
   easActive: number;
+  easPair: number;
   kind: 'exact-credit' | 'tolerance' | 'none';
   nearestDeltaHours: number | null;
+}
+
+/**
+ * Single-transaction check entry (public dashboard dataset).
+ * Deliberately contains NO addresses and NO deposit tx hashes: candidates are
+ * shown only as amount + time options, never as an asserted linked wallet.
+ */
+export interface TxCheckCandidate {
+  amountCredit: string;
+  timestamp: string;
+  deltaHours: number;
+}
+
+export interface TxCheck {
+  txHash: string;
+  portalId: string;
+  timestamp: string;
+  amountNet: string;
+  amountBurn: string;
+  eas: number;
+  easSingle: number;
+  easPair: number;
+  easActive: number;
+  /** Total feasible candidate deposits (single-source ∪ pair members). */
+  candidateCount: number;
+  /** Shuffled sample (max 25) of those candidates, amount+time only. */
+  candidates: TxCheckCandidate[];
 }
 
 export interface PlannedProductView {
@@ -57,6 +88,8 @@ export interface Snapshot {
   planned: PlannedProductView[];
   /** Recent withdrawals with their anonymity-set sizes (aggregates only; no candidate pairs). */
   withdrawals: WithdrawalView[];
+  /** Per-withdrawal masked candidate sets for the single-transaction check UI. */
+  checks: TxCheck[];
   totals: {
     deposits: number;
     withdrawals: number;

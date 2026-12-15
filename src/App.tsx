@@ -70,6 +70,168 @@ function DailyChart({ portal }: { portal: PortalSnapshot }) {
   );
 }
 
+function TxCheck() {
+  const [input, setInput] = useState('');
+  const [resultTx, setResultTx] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const portalById = useMemo(() => new Map(snapshot.portals.map((p) => [p.portalId, p])), []);
+  const example =
+    snapshot.checks.find((c) => c.easSingle === 2) ??
+    snapshot.checks.find((c) => c.candidateCount === 2) ??
+    snapshot.checks[0];
+  const check = resultTx
+    ? snapshot.checks.find((c) => c.txHash.toLowerCase() === resultTx)
+    : undefined;
+  const portal = check ? portalById.get(check.portalId) : undefined;
+
+  const run = (hash: string) => {
+    const h = hash.trim().toLowerCase();
+    if (!/^0x[0-9a-f]{64}$/.test(h)) {
+      setError('Paste a full Ethereum transaction hash (0x followed by 64 hex characters).');
+      setResultTx(null);
+      return;
+    }
+    setError(null);
+    setResultTx(h);
+  };
+
+  return (
+    <section className="panel check-panel">
+      <h2>Check one withdrawal</h2>
+      <p className="muted">
+        Paste a withdrawal transaction hash from any indexed portal (Shield, Oxide, Nyx, PrivacyCash).
+        We show <strong>how many</strong> deposits could have funded it — never which wallet, and never
+        a ranking. Candidate deposits appear as anonymised amount+time options in shuffled order.
+        The check runs locally in your browser; nothing is sent anywhere.
+      </p>
+      <form
+        className="check-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(input);
+        }}
+      >
+        <input
+          className="check-input"
+          placeholder="0x… withdrawal tx hash"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          spellCheck={false}
+        />
+        <button className="btn primary" type="submit">Check</button>
+        {example && (
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              setInput(example.txHash);
+              run(example.txHash);
+            }}
+          >
+            Try an example (2 candidates)
+          </button>
+        )}
+      </form>
+      {error && <p className="check-error">{error}</p>}
+      {resultTx && !error && !check && (
+        <p className="muted">
+          Not found in the indexed snapshot — the transaction may belong to a portal/deployment
+          outside the indexed window, or not be a portal withdrawal at all.
+        </p>
+      )}
+      {check && portal && (
+        <div className="check-result">
+          <div className="check-verdict">
+            <span className="verdict-big">{check.candidateCount}</span>
+            <span>
+              candidate deposit{check.candidateCount === 1 ? '' : 's'} could have funded this withdrawal
+              <span className="muted">
+                {' '}· {portal.product} {portal.asset} · {dateOf(check.timestamp)} · paid{' '}
+                {formatAmount(check.amountNet, portal.decimals)} {portal.symbol}
+                {check.eas === 1 ? ' · one of them matches the burned amount exactly' : ''}
+                {' '}· active pool at the time: {check.easActive} deposits
+              </span>
+            </span>
+          </div>
+          {check.candidateCount > 0 ? (
+            <>
+              <div className="candidate-grid">
+                {check.candidates.map((c, i) => (
+                  <div className="candidate" key={i}>
+                    <span className="candidate-title">Deposit option {i + 1}</span>
+                    <span>{formatAmount(c.amountCredit, portal.decimals)} {portal.symbol} credited</span>
+                    <span className="muted">{dateOf(c.timestamp)} · {c.deltaHours} h before</span>
+                  </div>
+                ))}
+              </div>
+              <p className="muted small">
+                {check.candidateCount} feasible source deposit{check.candidateCount === 1 ? '' : 's'} in total
+                {check.candidates.length < check.candidateCount
+                  ? ` (showing a shuffled sample of ${check.candidates.length})`
+                  : ''}
+                . Order carries no ranking, and no candidate is identified as “the” source.
+              </p>
+            </>
+          ) : (
+            <p className="muted">
+              No single deposit or exact pair covers this burn — it was necessarily funded by an
+              aggregation of deposits (or internal transfers) from the active pool of{' '}
+              {check.easActive}.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ComparisonTable() {
+  const rows = snapshot.portals;
+  return (
+    <section>
+      <h2>All pools compared</h2>
+      <div className="panel">
+        <table>
+          <thead>
+            <tr>
+              <th>Pool</th>
+              <th>Deposits</th>
+              <th>Withdrawals</th>
+              <th>Deposits / active day</th>
+              <th>Median feasible set</th>
+              <th>Exact EAS=1</th>
+              <th>Round-trip fee</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => {
+              const spanDays = Math.max(1, p.daily.length);
+              const depFee = p.depositFeeBps ?? p.feeBps;
+              const wdFee = p.withdrawFeeBps ?? p.feeBps;
+              return (
+                <tr key={p.portalId}>
+                  <td>{p.product} · {p.asset}</td>
+                  <td>{p.deposits}</td>
+                  <td>{p.withdrawals}</td>
+                  <td>{p.deposits ? (p.deposits / spanDays).toFixed(1) : '—'}</td>
+                  <td>{num(p.medianEasSingle)}</td>
+                  <td>{pct(p.pctEas1)}</td>
+                  <td className="muted">{((depFee + wdFee) / 100).toFixed(2)}%</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="muted small">
+          “Deposits / active day” normalises by each pool’s observed activity span, so a May-launched
+          pool and a November-launched pool are compared fairly. PrivacyCash (Ethereum) is the
+          large-pool reference; Aztec portals are measured on the same matcher.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const live = snapshot.portals.filter((p) => p.status === 'live');
   const [selectedId, setSelectedId] = useState(
@@ -136,6 +298,8 @@ export default function App() {
           </p>
         )}
       </section>
+
+      <TxCheck />
 
       <section>
         <h2>Portal pools</h2>
@@ -226,6 +390,7 @@ export default function App() {
                     <th>Burned on L2</th>
                     <th>Exact EAS</th>
                     <th>Feasible sources</th>
+                    <th>Exact pairs</th>
                     <th>Active pool</th>
                     <th>Nearest candidate</th>
                     <th>Match</th>
@@ -243,6 +408,7 @@ export default function App() {
                       </td>
                       <td><span className={`chip ${easClass(w.eas)}`}>{w.eas}</span></td>
                       <td><span className={`chip ${easClass(w.easSingle)}`}>{w.easSingle}</span></td>
+                      <td className="muted">{w.easPair}</td>
                       <td className="muted">{w.easActive}</td>
                       <td>{w.nearestDeltaHours === null ? '—' : `${w.nearestDeltaHours.toFixed(1)} h earlier`}</td>
                       <td className="muted">{w.kind}</td>
@@ -258,6 +424,8 @@ export default function App() {
           </div>
         </section>
       )}
+
+      <ComparisonTable />
 
       <section className="method">
         <h2>How it works</h2>

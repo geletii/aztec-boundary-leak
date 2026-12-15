@@ -78,11 +78,21 @@ export interface WithdrawalMatch {
    * withdrawal leaked into (aggregation across deposits included).
    */
   easActive: number;
+  /**
+   * Pair tier: number of unordered pairs of untouched deposits whose credits
+   * sum to the burn (within tolerance). PrivacyCash's 2-input circuit makes
+   * this an exact model there; on Aztec it captures aggregation.
+   */
+  easPair: number;
   kind: MatchKind;
   /** Hours from the nearest candidate deposit to this withdrawal, or null. */
   nearestDeltaHours: number | null;
   /** Deposit ids of exact-tier candidates (local CLI use; not rendered by the public dashboard). */
   candidateIds: string[];
+  /** Deposit ids of feasible single-source candidates. */
+  singleCandidateIds: string[];
+  /** Deposit ids flattened from all exact-sum pairs (deduplicated). */
+  pairCandidateIds: string[];
 }
 
 export interface PortalStats {
@@ -100,6 +110,8 @@ export interface PortalStats {
   medianEasSingle: number | null;
   /** Median active-pool size at withdrawal time. */
   medianEasActive: number | null;
+  /** Median number of exact-sum deposit pairs. */
+  medianEasPair: number | null;
   meanEas: number | null;
   /** Buckets: 0, 1, 2, 3-5, 6-10, 11-50, >50 */
   histogram: Record<string, number>;
@@ -228,9 +240,50 @@ export function matchWithdrawals(
       ? Math.min(...nearestPool.map((l) => (w.timestamp - l.dep.timestamp) / 3600))
       : null;
 
-    // Consume: exact round-trip spends that lot whole; otherwise FIFO draw.
+    // Pair tier: unordered pairs of untouched lots summing to the burn.
+    // Counted by amount groups (two-pointer over sorted unique credits);
+    // the chosen pair for consumption is the earliest chronological match.
+    const untouched = lots.filter((l) => l.remaining === l.dep.amountCredit);
+    const groups = new Map<string, { credit: bigint; lots: Lot[] }>();
+    for (const l of untouched) {
+      const k = l.dep.amountCredit.toString();
+      const g = groups.get(k) ?? { credit: l.dep.amountCredit, lots: [] as Lot[] };
+      g.lots.push(l);
+      groups.set(k, g);
+    }
+    const uniq = [...groups.values()].sort((a, b) => (a.credit < b.credit ? -1 : a.credit > b.credit ? 1 : 0));
+    let pairCount = 0;
+    const pairLotSet = new Set<Lot>();
+    for (let i = 0; i < uniq.length; i++) {
+      const a = uniq[i];
+      const lo = w.amountBurn - tol - a.credit;
+      const hi = w.amountBurn + tol - a.credit;
+      for (let j = i; j < uniq.length; j++) {
+        const b = uniq[j];
+        if (b.credit < lo) continue;
+        if (b.credit > hi) break;
+        pairCount += i === j ? (a.lots.length * (a.lots.length - 1)) / 2 : a.lots.length * b.lots.length;
+        for (const lg of a.lots) pairLotSet.add(lg);
+        for (const lg of b.lots) pairLotSet.add(lg);
+      }
+    }
+    let chosenPair: [Lot, Lot] | null = null;
+    pairSearch: for (let i = 0; i < untouched.length; i++) {
+      for (let j = i + 1; j < untouched.length; j++) {
+        if (absDiff(untouched[i].dep.amountCredit + untouched[j].dep.amountCredit, w.amountBurn) <= tol) {
+          chosenPair = [untouched[i], untouched[j]];
+          break pairSearch;
+        }
+      }
+    }
+
+    // Consume: exact round-trip spends that lot whole; else an exact-sum pair
+    // spends both lots; otherwise FIFO draw from oldest lots.
     if (exactLots.length > 0) {
       exactLots[0].remaining = 0n;
+    } else if (chosenPair) {
+      chosenPair[0].remaining = 0n;
+      chosenPair[1].remaining = 0n;
     } else {
       let need = w.amountBurn;
       for (const lot of lots) {
@@ -246,9 +299,12 @@ export function matchWithdrawals(
       eas: exactLots.length,
       easSingle: singleLots.length,
       easActive: activeLots.length,
+      easPair: pairCount,
       kind,
       nearestDeltaHours: nearest,
       candidateIds: exactLots.map((l) => l.dep.id),
+      singleCandidateIds: singleLots.map((l) => l.dep.id),
+      pairCandidateIds: [...pairLotSet].map((l) => l.dep.id),
     });
   }
   return withdrawals.map((w) => out.get(w.id)!);
@@ -279,6 +335,7 @@ export function computeStats(
     const medianEas = medianOf(easValues);
     const medianEasSingle = medianOf(pMatches.map((m) => m.easSingle));
     const medianEasActive = medianOf(pMatches.map((m) => m.easActive));
+    const medianEasPair = medianOf(pMatches.map((m) => m.easPair));
     const meanEas = easValues.length
       ? easValues.reduce((s, v) => s + v, 0) / easValues.length
       : null;
@@ -299,6 +356,7 @@ export function computeStats(
       medianEas,
       medianEasSingle,
       medianEasActive,
+      medianEasPair,
       meanEas,
       histogram,
       uniqueCreditShare: creditCounts.size ? uniqueCredits / creditCounts.size : null,

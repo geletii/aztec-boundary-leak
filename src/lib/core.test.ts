@@ -103,6 +103,21 @@ describe('matchWithdrawals', () => {
     expect(m[0].eas).toBe(0);
     expect(m[0].easSingle).toBe(0);
     expect(m[0].easActive).toBe(2);
+    expect(m[0].easPair).toBe(1);
+    expect(m[0].pairCandidateIds.sort()).toEqual([d1.id, d2.id].sort());
+  });
+
+  it('counts multiple exact-sum pairs and spends the earliest pair', () => {
+    const a = dep({ amountCredit: 30n, amountGross: 30n, blockNumber: 10, timestamp: 1_000 });
+    const b = dep({ amountCredit: 70n, amountGross: 70n, blockNumber: 11, timestamp: 2_000 });
+    const c = dep({ amountCredit: 40n, amountGross: 40n, blockNumber: 12, timestamp: 3_000 });
+    const d = dep({ amountCredit: 60n, amountGross: 60n, blockNumber: 13, timestamp: 4_000 });
+    const w1 = wd({ amountBurn: 100n, amountNet: 100n, blockNumber: 100, timestamp: 10_000 });
+    const w2 = wd({ amountBurn: 100n, amountNet: 100n, blockNumber: 101, timestamp: 11_000 });
+    const m = matchWithdrawals([a, b, c, d], [w1, w2]);
+    expect(m[0].easPair).toBe(2); // (30,70) and (40,60)
+    expect(m[1].easPair).toBe(1); // remaining pair
+    expect(m[1].easActive).toBe(2); // counted before this withdrawal spends them
   });
 
   it('counts deposits that could sole-fund a partial withdrawal', () => {
