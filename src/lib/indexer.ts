@@ -146,8 +146,11 @@ async function getLogsRange(
       ],
     })) as any[];
   } catch (e) {
-    // Public RPCs throttle (403/429) under burst; back off and retry same range first.
-    if (attempt < 3) {
+    // Range-too-large errors won't heal with retries: split immediately.
+    // (Throttling 403/429 does heal: back off and retry the same range first.)
+    const msg = e instanceof Error ? e.message : String(e);
+    const rangeTooLarge = /range|too large|exceeds|block.*limit/i.test(msg);
+    if (attempt < 3 && !rangeTooLarge) {
       await sleep(1000 * 2 ** attempt);
       return getLogsRange(client, args, from, to, attempt + 1);
     }
@@ -171,20 +174,38 @@ async function getLogsRange(
   }
 }
 
-/** Sequential 10k-block windows (free public RPCs cap eth_getLogs range), halving on error. */
+/**
+ * Sequential windows (free public RPCs cap eth_getLogs at ~10k blocks; keyed
+ * providers like Alchemy accept far larger — LOG_WINDOW_BLOCKS overrides),
+ * halving on error.
+ */
 async function getLogsChunked(
   client: PublicClient,
   args: { address: Address; topics: any[] },
   from: number,
   to: number,
 ): Promise<any[]> {
-  const out: any[] = [];
-  const WINDOW = 10_000;
+  const WINDOW = Math.max(1000, Number(process.env.LOG_WINDOW_BLOCKS ?? 10_000) || 10_000);
+  const ranges: [number, number][] = [];
   for (let start = from; start <= to; start += WINDOW) {
-    const end = Math.min(to, start + WINDOW - 1);
-    out.push(...(await getLogsRange(client, args, start, end)));
+    ranges.push([start, Math.min(to, start + WINDOW - 1)]);
   }
-  return out;
+  const results: any[][] = ranges.map(() => []);
+  let next = 0;
+  let done = 0;
+  const workers = Array.from({ length: 4 }, async () => {
+    while (next < ranges.length) {
+      const i = next++;
+      const [start, end] = ranges[i];
+      results[i] = await getLogsRange(client, args, start, end);
+      if (++done % 10 === 0) {
+        // eslint-disable-next-line no-console
+        console.error(`[logs] ${args.address.slice(0, 10)}… ${done}/${ranges.length} windows (at block ${end}/${to})`);
+      }
+    }
+  });
+  await Promise.all(workers);
+  return results.flat();
 }
 
 class Chain {
@@ -296,7 +317,9 @@ export async function indexPortal(
   let depSeq = 0;
   let wdSeq = 0;
 
-  for (const g of [...groups.values()].sort((a, b) => a.blockNumber - b.blockNumber)) {
+  const groupList = [...groups.values()].sort((a, b) => a.blockNumber - b.blockNumber);
+  let groupIdx = 0;
+  const processGroup = async (g: TxGroup) => {
     const tx = await chain.tx(g.hash);
     const selector = (tx?.input as string | undefined)?.slice(0, 10)?.toLowerCase();
     const ts = await chain.timestamp(g.blockNumber);
@@ -327,7 +350,7 @@ export async function indexPortal(
       }
     } else if (g.outs.length > 0 && g.ins.length === 0) {
       // Payout tx (portal only sent funds). Exclude Shield fee-collection txs.
-      if (selector === WITHDRAW_FEES_SELECTOR.toLowerCase()) continue;
+      if (selector === WITHDRAW_FEES_SELECTOR.toLowerCase()) return;
 
       const outRecipients = new Set(g.outs.map((o) => (o as any).to.toLowerCase()));
       // Executor-mediated payout: portal -> executor -> user within the same tx.
@@ -374,7 +397,14 @@ export async function indexPortal(
         meta: { ...epochMeta, ...(selector ? { selector } : {}) },
       });
     }
-  }
+  };
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (groupIdx < groupList.length) {
+        await processGroup(groupList[groupIdx++]);
+      }
+    }),
+  );
 
   return { deposits, withdrawals };
 }
@@ -418,7 +448,9 @@ function deserializeEvents(raw: any): { deposits: DepositEvent[]; withdrawals: W
 }
 
 export async function runIndex(opts: IndexOptions): Promise<Snapshot> {
-  const urls = [...new Set([opts.rpcUrl, 'https://ethereum-rpc.publicnode.com'])];
+  // Primary first (may reject large eth_getLogs: free-plan caps), then
+  // MevBlocker (archive, 10k windows), then PublicNode (recent blocks only).
+  const urls = [...new Set([opts.rpcUrl, 'https://rpc.mevblocker.io', 'https://ethereum-rpc.publicnode.com'])];
   const client = createPublicClient({ transport: fallback(urls.map((u) => http(u)), { rank: false }) });
   const chain = new Chain(client as PublicClient);
   const portals = portalsForProduct(opts.product);

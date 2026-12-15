@@ -14,7 +14,7 @@ export type AdapterKind = 'shield' | 'oxide' | 'nyx';
 
 export interface PortalConfig {
   id: string;
-  product: 'Shield' | 'Oxide';
+  product: 'Shield' | 'Oxide' | 'Nyx';
   asset: string;
   symbol: string;
   decimals: number;
@@ -165,6 +165,61 @@ export const OXIDE_PORTALS: PortalConfig[] = [
   },
 ];
 
+/**
+ * Nyx fund/send portals (USDC/USDT/WETH), pinned from
+ * https://docs.nyx.money/technical-docs/smart-contracts (Nyx Alpha v6 mainnet).
+ * Earn side (Token Vault Portal 0xe5a16035ac5566b4e7cc48ab439813e5bef20c34 and
+ * waEth* portals) is not indexed yet: vault flows need Aave share-price
+ * tolerance and the vault portal moves several tokens through one contract.
+ * Fee assumption: none taken between transfer-in and credit / burn and payout
+ * (verify against portal contracts when their ABIs are pinned).
+ */
+export const NYX_PORTALS: PortalConfig[] = [
+  {
+    id: 'nyx-usdc',
+    product: 'Nyx',
+    asset: 'USDC',
+    symbol: 'USDC',
+    decimals: 6,
+    portal: '0x32548cfb68d0ee0a32b5aed7aec390099a542a73',
+    token: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+    feeBps: 0,
+    adapter: 'nyx',
+    status: 'live',
+    dustThresholdUnits: '10000',
+    deployment: 'Nyx Alpha v6',
+    notes: 'Funding: user -> per-user receiver address -> relayer sweeps receiver into this portal. Withdrawals are relayer-submitted to the recipient.',
+  },
+  {
+    id: 'nyx-usdt',
+    product: 'Nyx',
+    asset: 'USDT',
+    symbol: 'USDT',
+    decimals: 6,
+    portal: '0x902ee10957b72687b6a44762fc27a32bc8f980bb',
+    token: '0xdAC17F9180829353035a14948b045e7D620f779D',
+    feeBps: 0,
+    adapter: 'nyx',
+    status: 'live',
+    dustThresholdUnits: '10000',
+    deployment: 'Nyx Alpha v6',
+  },
+  {
+    id: 'nyx-weth',
+    product: 'Nyx',
+    asset: 'WETH',
+    symbol: 'WETH',
+    decimals: 18,
+    portal: '0x2ab479ba9d6997eaea5c83aea8ceafbbb25d254f',
+    token: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2',
+    feeBps: 0,
+    adapter: 'nyx',
+    status: 'live',
+    dustThresholdUnits: '10000000000000',
+    deployment: 'Nyx Alpha v6',
+  },
+];
+
 export interface PlannedProduct {
   id: string;
   product: string;
@@ -173,16 +228,8 @@ export interface PlannedProduct {
   notes: string;
 }
 
-/** Products whose portals exist on mainnet but whose addresses/ABI are not yet pinned in this registry. */
+/** Products not yet indexable on mainnet: testnet-only, PoC, or a different linking mechanism. */
 export const PLANNED_PRODUCTS: PlannedProduct[] = [
-  {
-    id: 'nyx',
-    product: 'Nyx',
-    status: 'planned',
-    assets: 'USDC / USDT / WETH + waEth* Aave vault shares',
-    notes:
-      'Own USDC/USDT/WETH portals plus Token Vault portals for Aave Earn. Users fund per-user receiver addresses; a relayer sweeps receiver -> portal. Addresses are listed on the Nyx contracts page; pinning them (plus the receiver funding leg and Earn share-price tolerance) is the next adapter.',
-  },
   {
     id: 'train',
     product: 'TRAIN',
@@ -191,9 +238,32 @@ export const PLANNED_PRODUCTS: PlannedProduct[] = [
     notes:
       'Aztec leg is testnet-only at the time of writing and links by hashlock rather than by pool size; needs a hashlock-equality detector, not the portal matcher.',
   },
+  {
+    id: 'warptoad',
+    product: 'WarpToad',
+    status: 'planned',
+    assets: 'cross-chain private transfers (testnet)',
+    notes:
+      'Deployments found are Sepolia/Aztec-testnet only; its shared-pool design also needs commitment/nullifier-level analysis rather than portal transfers.',
+  },
+  {
+    id: 'substance',
+    product: 'Substance Aztec-EVM Bridge',
+    status: 'planned',
+    assets: 'ERC-7683 intents Aztec <-> OP Stack',
+    notes: 'Public PoC, explicitly not deployed to mainnet (Sepolia/Base Sepolia + Aztec devnet).',
+  },
+  {
+    id: 'feejuice',
+    product: 'Aztec FeeJuicePortal (canonical)',
+    status: 'planned',
+    assets: 'AZTEC -> Fee Juice (one-way)',
+    notes:
+      'Canonical portal 0x534361be805ca30bdb6404eC5E6cDAFFB3E9f3b3 names the L2 recipient in the deposit itself and has no user withdrawals (outflows are protocol fee payouts), so the deposit->withdrawal matcher does not apply.',
+  },
 ];
 
-export const ALL_PORTALS: PortalConfig[] = [...SHIELD_PORTALS, ...OXIDE_PORTALS];
+export const ALL_PORTALS: PortalConfig[] = [...SHIELD_PORTALS, ...OXIDE_PORTALS, ...NYX_PORTALS];
 
 export function portalsForProduct(product: string): PortalConfig[] {
   if (product === 'all') return ALL_PORTALS.filter((p) => p.status === 'live');

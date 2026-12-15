@@ -20,7 +20,7 @@ shares). Full candidate sets stay in the local snapshot for your own analysis.
 |---|---|---|
 | Shield | USDC + WETH TokenPortals (v6) | 0.5% fee each way; deposits via `SwapBridgeRouter` (optional fuel-swap leg); total deposits capped at $100k/month at launch |
 | Oxide / zk.money | AZTEC, DAI, steakUSDC, sUSDS, WBTC, WETH portals | Single-use stealth deposit addresses swept by relayers; executor-mediated payouts |
-| Nyx | _planned_ | Own USDC/USDT/WETH portals + Aave Earn vault portals; per-user receiver addresses |
+| Nyx | USDC/USDT/WETH fund portals | Per-user receiver addresses swept by a relayer; Aave Earn vault portals not yet indexed (need share-price tolerance) |
 | TRAIN | _planned_ | HTLC hashlock linking instead of pool size; Aztec leg testnet-only today |
 
 Addresses are pinned only from official sources (Shield contracts page,
