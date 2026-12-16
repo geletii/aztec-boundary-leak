@@ -245,24 +245,28 @@ export default function App() {
   );
 
   const t = snapshot.totals;
-  // "Harshest" headline stats: distributions over ALL withdrawals (not volume-weighted
-  // averages that let one big pool hide the small ones).
-  const allChecks = snapshot.checks;
-  const pctCandLe2 = allChecks.length
-    ? allChecks.filter((c) => c.candidateCount <= 2).length / allChecks.length
-    : null;
-  const pctCandEq1 = allChecks.length
-    ? allChecks.filter((c) => c.candidateCount === 1).length / allChecks.length
-    : null;
-  const activeVals = allChecks.map((c) => c.easActive).sort((a, b) => a - b);
-  const medianActiveGlobal = activeVals.length ? activeVals[Math.floor(activeVals.length / 2)] : null;
-  const worstPool = [...snapshot.portals]
-    .filter((p) => p.withdrawals >= 5 && p.medianEasSingle !== null)
-    .sort(
-      (a, b) =>
-        (a.medianEasSingle ?? 0) - (b.medianEasSingle ?? 0) ||
-        (b.pctEasSingle1 ?? 0) - (a.pctEasSingle1 ?? 0),
-    )[0];
+  // Segmented headline stats — no pooled median across heterogeneous pools:
+  // Aztec small portals (Shield+Nyx) and PrivacyCash Ethereum are shown side by side;
+  // Oxide is context only (its large DAI pool would dominate any pooled median).
+  const segStats = (prefixes: string[]) => {
+    const cs = snapshot.checks.filter((c) => prefixes.some((p) => c.portalId.startsWith(p)));
+    const n = cs.length;
+    const median = (key: 'easSingle' | 'easActive') => {
+      const v = cs.map((c) => c[key]).sort((a, b) => a - b);
+      return v.length ? v[Math.floor(v.length / 2)] : null;
+    };
+    return {
+      n,
+      pct12: n ? cs.filter((c) => c.candidateCount >= 1 && c.candidateCount <= 2).length / n : null,
+      pctEq1: n ? cs.filter((c) => c.candidateCount === 1).length / n : null,
+      pct0: n ? cs.filter((c) => c.candidateCount === 0).length / n : null,
+      medSingle: median('easSingle'),
+      medActive: median('easActive'),
+    };
+  };
+  const aztecSmall = segStats(['shield-', 'nyx-']);
+  const privacycash = segStats(['privacycash-']);
+  const oxideSeg = segStats(['oxide-']);
 
   return (
     <div className="shell">
@@ -289,28 +293,40 @@ export default function App() {
         </p>
         <div className="hero-stats">
           <div className="stat danger">
-            <span className="stat-num">{pct(pctCandLe2)}</span>
-            <span className="stat-label">of all withdrawals had at most 2 candidate source deposits</span>
-          </div>
-          <div className="stat danger">
-            <span className="stat-num">{pct(pctCandEq1)}</span>
-            <span className="stat-label">had exactly 1 feasible source deposit</span>
+            <span className="stat-num">{pct(aztecSmall.pct12)}</span>
+            <span className="stat-label">
+              of Shield+Nyx withdrawals had 1–2 candidate deposits (n={aztecSmall.n};{' '}
+              {pct(aztecSmall.pctEq1)} exactly one)
+            </span>
           </div>
           <div className="stat">
-            <span className="stat-num">{num(medianActiveGlobal)}</span>
-            <span className="stat-label">median active pool at withdrawal time (all products)</span>
+            <span className="stat-num">{num(aztecSmall.medSingle)}</span>
+            <span className="stat-label">
+              median feasible set · Aztec small portals (median active pool {num(aztecSmall.medActive)})
+            </span>
           </div>
           <div className="stat danger">
-            <span className="stat-num">{worstPool ? num(worstPool.medianEasSingle) : '—'}</span>
+            <span className="stat-num">{pct(privacycash.pct12)}</span>
             <span className="stat-label">
-              median feasible set in the worst pool{worstPool ? ` (${worstPool.product} ${worstPool.asset})` : ''}
+              of PrivacyCash (Ethereum) withdrawals had 1–2 candidates (n={privacycash.n.toLocaleString()};{' '}
+              {pct(privacycash.pctEq1)} exactly one)
+            </span>
+          </div>
+          <div className="stat">
+            <span className="stat-num">{num(privacycash.medSingle)}</span>
+            <span className="stat-label">
+              median feasible set · PrivacyCash Ethereum (median active pool {num(privacycash.medActive)})
             </span>
           </div>
         </div>
         <p className="muted small" style={{ marginTop: 10 }}>
-          Across {t.withdrawals.toLocaleString()} withdrawals and {t.deposits.toLocaleString()} deposits
-          in {snapshot.portals.filter((p) => p.withdrawals > 0).length} live pools — averages hide the
-          worst pools, so the headline numbers above are the harsh end of the distribution.
+          Oxide is excluded from the headline: with {oxideSeg.n.toLocaleString()} withdrawals, a median
+          feasible set of {num(oxideSeg.medSingle)} and only {pct(oxideSeg.pct12)} at 1–2 candidates, its
+          large DAI pool would dominate any pooled median — see its pool cards below. Zero-candidate
+          (aggregation-only) withdrawals: Aztec small {pct(aztecSmall.pct0)}, PrivacyCash{' '}
+          {pct(privacycash.pct0)}. Totals: {t.withdrawals.toLocaleString()} withdrawals /{' '}
+          {t.deposits.toLocaleString()} deposits across{' '}
+          {snapshot.portals.filter((p) => p.withdrawals > 0).length} live pools.
         </p>
         {snapshot.source === 'fixture' && (
           <p className="fixture-note">
