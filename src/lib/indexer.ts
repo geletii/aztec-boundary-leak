@@ -177,7 +177,7 @@ async function enrichShield(
     console.error(`[l2] ${cfg.id}: enriched ${n}/${pending.length} Shield exits with L2 block/time`);
   } catch (e) {
     // eslint-disable-next-line no-console
-    console.error(`[l2] ${cfg.id}: enrichment skipped (${e instanceof Error ? e.message.slice(0, 120) : String(e)})`);
+    console.error(`[l2] ${cfg.id}: enrichment skipped (${redactUrls(e instanceof Error ? e.message : String(e)).slice(0, 160)})`);
   }
 }
 
@@ -207,6 +207,17 @@ interface TxGroup {
   blockNumber: number;
   ins: Slice[];
   outs: Slice[];
+}
+
+/** Strip full URLs (which may embed API keys in their path) down to origins for safe logging. */
+export function redactUrls(text: string): string {
+  return text.replace(/https?:\/\/[^\s"')]+/g, (u) => {
+    try {
+      return new URL(u).origin;
+    } catch {
+      return '[rpc]';
+    }
+  });
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -243,17 +254,8 @@ async function getLogsRange(
       return getLogsRange(client, args, from, to, attempt + 1);
     }
     if (to - from <= 1000) {
-      // Redact full URLs: viem embeds the request URL (which may contain an
-      // API key in its path) in error messages.
       const raw = e instanceof Error ? e.message : String(e);
-      const safe = raw.replace(/https?:\/\/[^\s"')]+/g, (u) => {
-        try {
-          return new URL(u).origin;
-        } catch {
-          return '[rpc]';
-        }
-      });
-      throw new Error(`getLogs failed for range ${from}-${to}: ${safe}`);
+      throw new Error(`getLogs failed for range ${from}-${to}: ${redactUrls(raw)}`);
     }
     const mid = Math.floor((from + to) / 2);
     const a = await getLogsRange(client, args, from, mid);

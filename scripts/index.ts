@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runIndex } from '../src/lib/indexer';
+import { redactUrls, runIndex } from '../src/lib/indexer';
 import { buildFixtureSnapshot } from '../src/lib/fixture';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -94,7 +94,8 @@ async function main() {
 }
 
 main().catch((e) => {
+  // Redact URLs before logging: a keyed RPC URL embeds its API key in the path.
   // eslint-disable-next-line no-console
-  console.error(e);
+  console.error(redactUrls(e instanceof Error ? e.message : String(e)));
   process.exit(1);
 });
