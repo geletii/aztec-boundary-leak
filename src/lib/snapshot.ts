@@ -25,6 +25,8 @@ export interface PortalSnapshot extends PortalStats {
 export interface WithdrawalView {
   id: string;
   txHash: string;
+  /** Exact L2 exit block timestamp (ISO) when enriched from an Aztec node, else null. */
+  l2Timestamp: string | null;
   portalId: string;
   asset: string;
   symbol: string;

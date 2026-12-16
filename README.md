@@ -43,6 +43,15 @@ draw down oldest lots first. Details and limitations are in
 Raw indexed events are cached in `.data/raw/<portal>.json` (gitignored) so
 matcher iterations don't re-query the chain: re-run with `--use-cache`.
 
+Shield exits are additionally enriched from an Aztec node: the exact L2
+block that emitted each withdrawal message is located by recomputing its
+hash from public calldata (see `src/lib/l2.ts`, with an on-chain regression
+test), and candidate eligibility uses that exit time instead of the later
+L1 payout. Internal Aztec transfers move value only within one product's
+token silo (Oxide notes stay Oxide, Nyx stays Nyx, Shield cUSDC stays
+cUSDC); crossing products requires a new observable L1 deposit — the
+boundary this analyzer measures.
+
 **Limitations.** Exact-amount matching is a lower bound on linkability:
 private internal transfers/splits/merges widen the true set. Upstream legs
 (Oxide stealth funding, Nyx receivers) and historical fee changes are not

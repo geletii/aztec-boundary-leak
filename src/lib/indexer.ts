@@ -41,6 +41,7 @@ import {
   type DepositEvent,
   type WithdrawalEvent,
 } from './core';
+import { enrichShieldExits, AztecRpc } from './l2';
 import { PLANNED_PRODUCTS, portalsForProduct, type PortalConfig } from './registry';
 import type { Snapshot } from './snapshot';
 
@@ -132,6 +133,53 @@ const pcTransactAbi = [
     stateMutability: 'payable',
   },
 ] as const;
+
+const shieldGettersAbi = [
+  { type: 'function', name: 'l2Bridge', inputs: [], outputs: [{ type: 'bytes32' }], stateMutability: 'view' },
+  { type: 'function', name: 'rollupVersion', inputs: [], outputs: [{ type: 'uint256' }], stateMutability: 'view' },
+] as const;
+
+let sharedAztecRpc: AztecRpc | null = null;
+function getAztecRpc(): AztecRpc {
+  if (!sharedAztecRpc) {
+    sharedAztecRpc = new AztecRpc(process.env.AZTEC_RPC_URL ?? 'https://aztec-mainnet.drpc.org');
+  }
+  return sharedAztecRpc;
+}
+
+/** Attach exact L2 exit block/time/shape to Shield withdrawals (best-effort). */
+async function enrichShield(
+  client: PublicClient,
+  cfg: PortalConfig,
+  withdrawals: WithdrawalEvent[],
+): Promise<void> {
+  if (cfg.adapter !== 'shield') return;
+  const pending = withdrawals.filter((w) => w.l2BlockNumber === undefined && w.meta?.epoch !== undefined);
+  if (!pending.length) return;
+  try {
+    const l2Bridge = (await (client as any).readContract({
+      address: cfg.portal as Address,
+      abi: shieldGettersAbi,
+      functionName: 'l2Bridge',
+    })) as string;
+    const rollupVersion = (await (client as any).readContract({
+      address: cfg.portal as Address,
+      abi: shieldGettersAbi,
+      functionName: 'rollupVersion',
+    })) as bigint;
+    const n = await enrichShieldExits(getAztecRpc(), {
+      portal: cfg.portal as Address,
+      l2Bridge,
+      rollupVersion,
+      withdrawals: pending,
+    });
+    // eslint-disable-next-line no-console
+    console.error(`[l2] ${cfg.id}: enriched ${n}/${pending.length} Shield exits with L2 block/time`);
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.error(`[l2] ${cfg.id}: enrichment skipped (${e instanceof Error ? e.message.slice(0, 120) : String(e)})`);
+  }
+}
 
 const feeBpsAbi = [
   {
@@ -587,6 +635,7 @@ export async function indexPortal(
     }),
   );
 
+  await enrichShield(client, cfg, withdrawals);
   await enrichFundingLegs(client, chain, cfg, deposits);
 
   return { deposits, withdrawals };
@@ -655,6 +704,7 @@ export async function runIndex(opts: IndexOptions): Promise<Snapshot> {
       try {
         const raw = JSON.parse(await readFile(cachePath, 'utf8'));
         result = deserializeEvents(raw.events);
+        await enrichShield(client as PublicClient, cfg, result.withdrawals);
         // eslint-disable-next-line no-console
         console.error(`[index] ${cfg.id}: loaded cache (${raw.fromBlock}..${raw.toBlock})`);
       } catch {
@@ -783,7 +833,8 @@ export function buildSnapshot(
         .map((d) => ({
           amountCredit: d.amountCredit.toString(),
           timestamp: new Date(d.timestamp * 1000).toISOString(),
-          deltaHours: Math.round(((m.withdrawal.timestamp - d.timestamp) / 3600) * 10) / 10,
+          deltaHours:
+            Math.round((((m.withdrawal.l2Timestamp ?? m.withdrawal.timestamp) - d.timestamp) / 3600) * 10) / 10,
           _k: hashStr(m.withdrawal.id + d.id),
         }))
         .sort((a, b) => a._k - b._k);
@@ -827,6 +878,9 @@ export function buildSnapshot(
           amountNet: m.withdrawal.amountNet.toString(),
           amountBurn: m.withdrawal.amountBurn.toString(),
           amountBurnEstimated: m.withdrawal.amountBurnEstimated,
+          l2Timestamp: m.withdrawal.l2Timestamp
+            ? new Date(m.withdrawal.l2Timestamp * 1000).toISOString()
+            : null,
           eas: m.eas,
           easSingle: m.easSingle,
           easActive: m.easActive,

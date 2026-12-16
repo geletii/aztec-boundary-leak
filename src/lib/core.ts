@@ -54,6 +54,10 @@ export interface WithdrawalEvent {
   /** Amount burned on L2, in token base units (from calldata, or inverted from net). */
   amountBurn: bigint;
   amountBurnEstimated: boolean;
+  /** Exact L2 block that emitted the exit message, when enriched from an Aztec node. */
+  l2BlockNumber?: number;
+  /** Timestamp of that L2 block. Eligibility/delta use this instead of the L1 payout time. */
+  l2Timestamp?: number;
   meta?: Record<string, string>;
 }
 
@@ -167,10 +171,21 @@ export interface MatchOptions {
 }
 
 function before(a: DepositEvent, w: WithdrawalEvent): boolean {
-  // A deposit can only fund a withdrawal finalized in a strictly later L1 block
-  // (the exit must clear an epoch proof after the deposit was claimed).
+  // A deposit can only fund a withdrawal whose exit burn happened after the
+  // deposit landed. With L2 enrichment the relevant moment/block is the L2
+  // exit, which precedes the L1 payout by the proving delay; without it we
+  // fall back to the L1 payout block (a superset window).
+  if (w.l2BlockNumber !== undefined) {
+    // Deposit L1 block numbers and L2 block numbers are different chains, so
+    // compare by time when L2-enriched.
+    return a.timestamp < (w.l2Timestamp ?? w.timestamp);
+  }
   if (a.blockNumber !== w.blockNumber) return a.blockNumber < w.blockNumber;
   return a.timestamp < w.timestamp;
+}
+
+function effectiveTs(w: WithdrawalEvent): number {
+  return w.l2Timestamp ?? w.timestamp;
 }
 
 /**
@@ -236,8 +251,9 @@ export function matchWithdrawals(
       kind = exactLots.some((l) => l.dep.amountCredit === w.amountBurn) ? 'exact-credit' : 'tolerance';
     }
     const nearestPool = exactLots.length ? exactLots : singleLots.length ? singleLots : activeLots;
+    const effTs = effectiveTs(w);
     const nearest = nearestPool.length
-      ? Math.min(...nearestPool.map((l) => (w.timestamp - l.dep.timestamp) / 3600))
+      ? Math.min(...nearestPool.map((l) => (effTs - l.dep.timestamp) / 3600))
       : null;
 
     // Pair tier: unordered pairs of untouched lots summing to the burn.

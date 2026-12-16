@@ -152,6 +152,24 @@ describe('matchWithdrawals', () => {
     expect(m[0].eas).toBe(1);
   });
 
+  it('uses the L2 exit time to exclude deposits after the burn but before L1 payout', () => {
+    const early = dep({ amountCredit: 100n, amountGross: 100n, blockNumber: 10, timestamp: 1_000 });
+    const afterExit = dep({ amountCredit: 100n, amountGross: 100n, blockNumber: 999, timestamp: 9_000 });
+    // L1 payout at ts=10000/block 1000; the actual L2 burn happened at ts=5000.
+    const w = wd({
+      amountBurn: 100n,
+      amountNet: 100n,
+      blockNumber: 1000,
+      timestamp: 10_000,
+      l2BlockNumber: 555,
+      l2Timestamp: 5_000,
+    });
+    const m = matchWithdrawals([early, afterExit], [w]);
+    expect(m[0].eas).toBe(1);
+    expect(m[0].candidateIds).toEqual([early.id]);
+    expect(m[0].nearestDeltaHours).toBeCloseTo((5_000 - 1_000) / 3600, 6);
+  });
+
   it('supports per-portal tolerance windows', () => {
     const d = dep({ amountCredit: 99_500_001n });
     const w = wd({});

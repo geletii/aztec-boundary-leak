@@ -459,7 +459,8 @@ export default function App() {
         <div className="panel">
           <h3>Limitations — read before quoting numbers</h3>
           <ul>
-            <li>Private internal transfers, splits and merges widen the true anonymity set beyond exact-amount matching; EAS here is a lower bound.</li>
+            <li>Private internal transfers, splits and merges widen the true anonymity set beyond exact-amount matching; EAS here is a lower bound. Note transfers happen only inside one product's token silo (Oxide notes stay Oxide, Nyx stays Nyx, Shield cUSDC stays cUSDC) — moving between products requires a new observable L1 deposit, which is exactly the boundary measured here.</li>
+            <li>Where enriched from an Aztec node, candidate eligibility uses the exact L2 exit block/time instead of the later L1 payout — Shield withdrawals only for now.</li>
             <li>Upstream funding legs (Oxide stealth addresses, Nyx receiver addresses, Shield router fuel swaps) are not joined yet — they can only narrow sets further.</li>
             <li>Executor-mediated Oxide payouts are approximated from portal transfers.</li>
             <li>Fees are read as currently configured; historical fee changes are not replayed.</li>
