@@ -1,11 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatAmount } from './lib/core';
 import type { PortalSnapshot, Snapshot } from './lib/snapshot';
-// Bundled at build time from src/data/snapshot.json (written by scripts/index.ts).
-import snapshotData from './data/snapshot.json';
 import './styles.css';
 
-const snapshot = snapshotData as unknown as Snapshot;
+// Snapshot is fetched from public/snapshot.json (written by scripts/index.ts)
+// instead of being bundled into the JS, keeping the initial bundle small.
 
 const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
 const num = (v: number | null) => (v === null ? '—' : String(v));
@@ -70,11 +69,11 @@ function DailyChart({ portal }: { portal: PortalSnapshot }) {
   );
 }
 
-function TxCheck() {
+function TxCheck({ snapshot }: { snapshot: Snapshot }) {
   const [input, setInput] = useState('');
   const [resultTx, setResultTx] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const portalById = useMemo(() => new Map(snapshot.portals.map((p) => [p.portalId, p])), []);
+  const portalById = new Map(snapshot.portals.map((p) => [p.portalId, p]));
   const example =
     snapshot.checks.find((c) => c.easSingle === 2) ??
     snapshot.checks.find((c) => c.candidateCount === 2) ??
@@ -185,7 +184,7 @@ function TxCheck() {
   );
 }
 
-function ComparisonTable() {
+function ComparisonTable({ snapshot }: { snapshot: Snapshot }) {
   const rows = snapshot.portals;
   return (
     <section>
@@ -210,7 +209,7 @@ function ComparisonTable() {
               const wdFee = p.withdrawFeeBps ?? p.feeBps;
               return (
                 <tr key={p.portalId}>
-                  <td>{p.product} · {p.asset}</td>
+                  <td>{p.product} · {p.asset}{p.product === 'PrivacyCash' ? ' †' : ''}</td>
                   <td>{p.deposits}</td>
                   <td>{p.withdrawals}</td>
                   <td>{p.deposits ? (p.deposits / spanDays).toFixed(1) : '—'}</td>
@@ -224,8 +223,9 @@ function ComparisonTable() {
         </table>
         <p className="muted small">
           “Deposits / active day” normalises by each pool’s observed activity span, so a May-launched
-          pool and a November-launched pool are compared fairly. PrivacyCash (Ethereum) is the
-          large-pool reference; Aztec portals are measured on the same matcher.
+          pool and a November-launched pool are compared fairly. † PrivacyCash is a competing privacy
+          pool on Ethereum — not an Aztec product — included as an external reference and measured on
+          the same matcher; Aztec portals are Shield, Oxide and Nyx.
         </p>
       </div>
     </section>
@@ -233,16 +233,68 @@ function ComparisonTable() {
 }
 
 export default function App() {
-  const live = snapshot.portals.filter((p) => p.status === 'live');
-  const [selectedId, setSelectedId] = useState(
-    () => live.find((p) => p.withdrawals > 0)?.portalId ?? live[0]?.portalId ?? '',
-  );
-  const selected = live.find((p) => p.portalId === selectedId) ?? live[0];
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const recent = useMemo(
-    () => snapshot.withdrawals.filter((w) => !selected || w.portalId === selected.portalId).slice(0, 25),
-    [selected],
-  );
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${import.meta.env.BASE_URL}snapshot.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((d) => {
+        if (!cancelled) setSnapshot(d as Snapshot);
+      })
+      .catch((e) => {
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!snapshot) {
+    return (
+      <div className="shell">
+        <header className="top">
+          <div className="brand">
+            <span className="logo">◐</span>
+            <div>
+              <strong>PortalScope</strong>
+              <span className="muted"> Aztec boundary leakage analyzer</span>
+            </div>
+          </div>
+        </header>
+        <section className="panel">
+          {loadError ? (
+            <>
+              <h2>Could not load snapshot.json ({loadError})</h2>
+              <p className="muted">
+                Run <code>npm run index:fixture</code> locally, or reload the page.
+              </p>
+              <button className="btn primary" onClick={() => window.location.reload()}>
+                Retry
+              </button>
+            </>
+          ) : (
+            <p className="muted">Loading snapshot…</p>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  const live = snapshot.portals.filter((p) => p.status === 'live');
+  const selected =
+    live.find((p) => p.portalId === selectedId) ??
+    live.find((p) => p.withdrawals > 0) ??
+    live[0];
+
+  const recent = snapshot.withdrawals
+    .filter((w) => !selected || w.portalId === selected.portalId)
+    .slice(0, 25);
 
   const t = snapshot.totals;
   // Segmented headline stats — no pooled median across heterogeneous pools:
@@ -289,7 +341,9 @@ export default function App() {
           Aztec hides amounts inside L2 — but every deposit and withdrawal crosses a public L1 portal.
           For products like <strong>Shield</strong>, <strong>Oxide / zk.money</strong> and <strong>Nyx</strong> each portal is its
           own tiny anonymity pool. We join deposits → withdrawals by exact L2-credited amount and time,
-          and report the <em>effective anonymity set</em> (EAS): how many deposits could have funded each withdrawal.
+          and report the <em>effective anonymity set</em> (EAS): how many deposits could have funded each withdrawal.{' '}
+          <strong>PrivacyCash is not an Aztec product</strong> — it is a competing privacy pool on Ethereum,
+          included here as an external reference and measured with the very same matcher.
         </p>
         <div className="hero-stats">
           <div className="stat danger">
@@ -308,14 +362,15 @@ export default function App() {
           <div className="stat danger">
             <span className="stat-num">{pct(privacycash.pct12)}</span>
             <span className="stat-label">
-              of PrivacyCash (Ethereum) withdrawals had 1–2 candidates (n={privacycash.n.toLocaleString()};{' '}
-              {pct(privacycash.pctEq1)} exactly one)
+              of PrivacyCash (Ethereum, external reference) withdrawals had 1–2 candidates (n=
+              {privacycash.n.toLocaleString()}; {pct(privacycash.pctEq1)} exactly one)
             </span>
           </div>
           <div className="stat">
             <span className="stat-num">{num(privacycash.medSingle)}</span>
             <span className="stat-label">
-              median feasible set · PrivacyCash Ethereum (median active pool {num(privacycash.medActive)})
+              median feasible set · PrivacyCash Ethereum, non-Aztec reference (median active pool{' '}
+              {num(privacycash.medActive)})
             </span>
           </div>
         </div>
@@ -336,7 +391,7 @@ export default function App() {
         )}
       </section>
 
-      <TxCheck />
+      <TxCheck snapshot={snapshot} />
 
       <section>
         <h2>Portal pools</h2>
@@ -349,6 +404,9 @@ export default function App() {
             >
               <span className="card-title">{p.product} · {p.asset}</span>
               <span className="card-sub muted">{p.deployment}</span>
+              {p.product === 'PrivacyCash' && (
+                <span className="badge planned-badge">external reference · not Aztec</span>
+              )}
               <span className="card-row"><span>deposits</span><strong>{p.deposits}</strong></span>
               <span className="card-row"><span>withdrawals</span><strong>{p.withdrawals}</strong></span>
               <span className="card-row">
@@ -380,6 +438,9 @@ export default function App() {
         <section className="detail">
           <div className="detail-head">
             <h2>{selected.product} — {selected.asset}</h2>
+            {selected.product === 'PrivacyCash' && (
+              <span className="badge fixture">external reference — not an Aztec product</span>
+            )}
             <span className="muted">
               fee {selected.feeBps / 100}% each way · portal{' '}
               <a href={`https://etherscan.io/address/${selected.portal}`} target="_blank" rel="noreferrer">
@@ -469,7 +530,7 @@ export default function App() {
         </section>
       )}
 
-      <ComparisonTable />
+      <ComparisonTable snapshot={snapshot} />
 
       <section className="method">
         <h2>How it works</h2>
@@ -503,6 +564,7 @@ export default function App() {
         <div className="panel">
           <h3>Limitations — read before quoting numbers</h3>
           <ul>
+            <li>PrivacyCash (Ethereum) is not an Aztec product: it is a competing privacy pool included as an external reference, measured with the identical matcher so the Aztec numbers can be compared against a mature Ethereum-native pool.</li>
             <li>Private internal transfers, splits and merges widen the true anonymity set beyond exact-amount matching; EAS here is a lower bound. Note transfers happen only inside one product's token silo (Oxide notes stay Oxide, Nyx stays Nyx, Shield cUSDC stays cUSDC) — moving between products requires a new observable L1 deposit, which is exactly the boundary measured here.</li>
             <li>Where enriched from an Aztec node, candidate eligibility uses the exact L2 exit block/time instead of the later L1 payout — Shield withdrawals only for now.</li>
             <li>Upstream funding legs (Oxide stealth addresses, Nyx receiver addresses, Shield router fuel swaps) are not joined yet — they can only narrow sets further.</li>

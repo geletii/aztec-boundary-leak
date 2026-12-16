@@ -21,7 +21,7 @@ type SnapshotT = Awaited<ReturnType<typeof runIndex>>;
 async function mergeWithExisting(fresh: SnapshotT): Promise<SnapshotT> {
   let existing: SnapshotT | null = null;
   try {
-    existing = JSON.parse(await readFile(join(root, 'src/data/snapshot.json'), 'utf8'));
+    existing = JSON.parse(await readFile(join(root, 'public/snapshot.json'), 'utf8'));
   } catch {
     return fresh;
   }
@@ -83,7 +83,7 @@ async function main() {
   const fresh = fixture ? buildFixtureSnapshot() : await runIndex({ rpcUrl, days, product, useCache });
   const snapshot = fixture || product === 'all' ? fresh : await mergeWithExisting(fresh);
 
-  const targets = [join(root, 'src/data/snapshot.json'), join(root, 'public/snapshot.json')];
+  const targets = [join(root, 'public/snapshot.json')];
   await Promise.all(targets.map((t) => mkdir(dirname(t), { recursive: true })));
   await Promise.all(targets.map((t) => writeFile(t, JSON.stringify(snapshot, null, 2) + '\n')));
   // eslint-disable-next-line no-console

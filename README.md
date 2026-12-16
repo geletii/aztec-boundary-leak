@@ -5,8 +5,10 @@ Open-source measurement of **boundary leakage** in Aztec portal products.
 Aztec hides amounts inside L2: private transfers reveal neither sender,
 recipient, nor value. But value must cross public L1 portals to enter and
 leave, and every crossing is public: who paid, how much, when. For products
-like **Shield** (human.tech), **Oxide / zk.money** (Aztec Labs) and (soon)
-**Nyx**, each portal is its own tiny anonymity pool. This tool joins deposits
+like **Shield** (human.tech), **Oxide / zk.money** (Aztec Labs) and **Nyx**,
+each portal is its own tiny anonymity pool. **PrivacyCash** on Ethereum is
+not an Aztec product — it is a competing privacy pool included as an
+external reference, measured with the same matcher. This tool joins deposits
 → withdrawals per portal by exact L2-credited amount and time, and reports
 the **effective anonymity set (EAS)** of every withdrawal: how many earlier
 deposits of the same portal could have funded it.
@@ -21,6 +23,7 @@ shares). Full candidate sets stay in the local snapshot for your own analysis.
 | Shield | USDC + WETH TokenPortals (v6) | 0.5% fee each way; deposits via `SwapBridgeRouter` (optional fuel-swap leg); total deposits capped at $100k/month at launch |
 | Oxide / zk.money | AZTEC, DAI, steakUSDC, sUSDS, WBTC, WETH portals | Single-use stealth deposit addresses swept by relayers; executor-mediated payouts |
 | Nyx | USDC/USDT/WETH fund portals | Per-user receiver addresses swept by a relayer; Aave Earn vault portals not yet indexed (need share-price tolerance) |
+| PrivacyCash (Ethereum) | ETH + USDT pools | **External reference, not an Aztec product.** Competing Ethereum privacy pool; deposits free, withdrawals 0.35% read from `transact()` calldata |
 | TRAIN | _planned_ | HTLC hashlock linking instead of pool size; Aztec leg testnet-only today |
 
 Addresses are pinned only from official sources (Shield contracts page,
@@ -75,7 +78,7 @@ ETH_RPC_URL=https://rpc.mevblocker.io npm run index -- --product shield --days 9
 npm run build
 ```
 
-`npm run index` writes `src/data/snapshot.json` (bundled into the web build)
+`npm run index` writes `public/snapshot.json` (fetched by the web app at runtime)
 and `public/snapshot.json`. Flags: `--product shield|oxide|all`, `--days N`.
 
 ## Deployment
