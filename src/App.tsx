@@ -245,6 +245,24 @@ export default function App() {
   );
 
   const t = snapshot.totals;
+  // "Harshest" headline stats: distributions over ALL withdrawals (not volume-weighted
+  // averages that let one big pool hide the small ones).
+  const allChecks = snapshot.checks;
+  const pctCandLe2 = allChecks.length
+    ? allChecks.filter((c) => c.candidateCount <= 2).length / allChecks.length
+    : null;
+  const pctCandEq1 = allChecks.length
+    ? allChecks.filter((c) => c.candidateCount === 1).length / allChecks.length
+    : null;
+  const activeVals = allChecks.map((c) => c.easActive).sort((a, b) => a - b);
+  const medianActiveGlobal = activeVals.length ? activeVals[Math.floor(activeVals.length / 2)] : null;
+  const worstPool = [...snapshot.portals]
+    .filter((p) => p.withdrawals >= 5 && p.medianEasSingle !== null)
+    .sort(
+      (a, b) =>
+        (a.medianEasSingle ?? 0) - (b.medianEasSingle ?? 0) ||
+        (b.pctEasSingle1 ?? 0) - (a.pctEasSingle1 ?? 0),
+    )[0];
 
   return (
     <div className="shell">
@@ -270,27 +288,30 @@ export default function App() {
           and report the <em>effective anonymity set</em> (EAS): how many deposits could have funded each withdrawal.
         </p>
         <div className="hero-stats">
-          <div className="stat">
-            <span className="stat-num">{t.withdrawals}</span>
-            <span className="stat-label">withdrawals analysed</span>
+          <div className="stat danger">
+            <span className="stat-num">{pct(pctCandLe2)}</span>
+            <span className="stat-label">of all withdrawals had at most 2 candidate source deposits</span>
           </div>
           <div className="stat danger">
-            <span className="stat-num">{pct(t.pctExact1OfAll)}</span>
-            <span className="stat-label">exact-amount unique (EAS=1)</span>
+            <span className="stat-num">{pct(pctCandEq1)}</span>
+            <span className="stat-label">had exactly 1 feasible source deposit</span>
+          </div>
+          <div className="stat">
+            <span className="stat-num">{num(medianActiveGlobal)}</span>
+            <span className="stat-label">median active pool at withdrawal time (all products)</span>
           </div>
           <div className="stat danger">
-            <span className="stat-num">{pct(t.pctSingle1OfAll)}</span>
-            <span className="stat-label">single feasible source</span>
-          </div>
-          <div className="stat">
-            <span className="stat-num">{num(t.medianEasSingle)}</span>
-            <span className="stat-label">median feasible anonymity set</span>
-          </div>
-          <div className="stat">
-            <span className="stat-num">{t.deposits}</span>
-            <span className="stat-label">deposits observed</span>
+            <span className="stat-num">{worstPool ? num(worstPool.medianEasSingle) : '—'}</span>
+            <span className="stat-label">
+              median feasible set in the worst pool{worstPool ? ` (${worstPool.product} ${worstPool.asset})` : ''}
+            </span>
           </div>
         </div>
+        <p className="muted small" style={{ marginTop: 10 }}>
+          Across {t.withdrawals.toLocaleString()} withdrawals and {t.deposits.toLocaleString()} deposits
+          in {snapshot.portals.filter((p) => p.withdrawals > 0).length} live pools — averages hide the
+          worst pools, so the headline numbers above are the harsh end of the distribution.
+        </p>
         {snapshot.source === 'fixture' && (
           <p className="fixture-note">
             ⚠ Demo snapshot generated from synthetic flows by the same matcher — run{' '}
@@ -348,6 +369,11 @@ export default function App() {
               <a href={`https://etherscan.io/address/${selected.portal}`} target="_blank" rel="noreferrer">
                 {selected.portal.slice(0, 10)}…{selected.portal.slice(-6)}
               </a>
+              {selected.enrichedExits ? (
+                <span className="badge live" style={{ marginLeft: 10 }}>
+                  L2 exits located: {selected.enrichedExits}/{selected.withdrawals}
+                </span>
+              ) : null}
             </span>
           </div>
 
@@ -385,6 +411,7 @@ export default function App() {
                 <thead>
                   <tr>
                     <th>Date (UTC)</th>
+                    <th>L2 exit (UTC)</th>
                     <th>Asset</th>
                     <th>Paid out (net)</th>
                     <th>Burned on L2</th>
@@ -400,6 +427,7 @@ export default function App() {
                   {recent.map((w) => (
                     <tr key={w.id}>
                       <td>{dateOf(w.timestamp)}</td>
+                      <td className="muted">{w.l2Timestamp ? w.l2Timestamp.slice(0, 16).replace('T', ' ') : '—'}</td>
                       <td>{w.symbol}</td>
                       <td>{formatAmount(w.amountNet, w.decimals)}</td>
                       <td>

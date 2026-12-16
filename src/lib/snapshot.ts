@@ -19,6 +19,8 @@ export interface PortalSnapshot extends PortalStats {
   status: 'live' | 'planned';
   deployment: string;
   notes?: string;
+  /** Withdrawals enriched with an exact L2 exit block (Shield only, for now). */
+  enrichedExits?: number;
   daily: DailyCount[];
 }
 

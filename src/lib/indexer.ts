@@ -811,6 +811,7 @@ export function buildSnapshot(
       status: cfg.status,
       deployment: cfg.deployment,
       notes: cfg.notes,
+      enrichedExits: withdrawals.filter((w) => w.portalId === cfg.id && w.l2Timestamp !== undefined).length,
       daily: dailyFor(cfg.id),
     };
   });
